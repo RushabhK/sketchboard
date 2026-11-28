@@ -80,6 +80,32 @@ def run_probe(window: Any, script_path: str, quit_after: bool) -> None:
         window.destroy()
 
 
+def snapshot_webview(window: Any, out: Path) -> None:
+    """Dev/test aid: render the web view to a PNG (needs no screen-recording permission)."""
+    import AppKit
+    from PyObjCTools import AppHelper
+    from webview.platforms.cocoa import BrowserView
+
+    done = threading.Event()
+
+    def handler(image: Any, error: Any) -> None:
+        if image is not None:
+            tiff = image.TIFFRepresentation()
+            rep = AppKit.NSBitmapImageRep.imageRepWithData_(tiff)
+            png = rep.representationUsingType_properties_(AppKit.NSBitmapImageFileTypePNG, {})
+            png.writeToFile_atomically_(str(out), True)
+        else:
+            log.error("snapshot failed: %s", error)
+        done.set()
+
+    def take() -> None:
+        view = BrowserView.instances[window.uid].webview
+        view.takeSnapshotWithConfiguration_completionHandler_(None, handler)
+
+    AppHelper.callAfter(take)
+    done.wait(10)
+
+
 def on_started(api: Api, window: Any) -> None:
     install_menu(api)
     if probe := os.environ.get("SKETCHBOARD_PROBE"):
@@ -122,6 +148,8 @@ def main(argv: list[str] | None = None) -> None:
     )
     assert window is not None
     api._attach(window)
+    if os.environ.get("SKETCHBOARD_PROBE"):
+        api._snapshot = lambda name: snapshot_webview(window, _snapshot_path(name))
     window.events.closing += api._on_closing
 
     install_open_file_handler(api)
@@ -133,6 +161,12 @@ def main(argv: list[str] | None = None) -> None:
         private_mode=True,
     )
     api._shutdown()
+
+
+def _snapshot_path(name: str) -> Path:
+    base = Path(os.environ.get("E2E_TMP") or ".")
+    safe = "".join(c for c in name if c.isalnum() or c in "-_") or "snapshot"
+    return base / f"{safe}.png"
 
 
 def _system_dark() -> bool:

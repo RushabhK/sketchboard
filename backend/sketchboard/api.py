@@ -67,6 +67,7 @@ class Api:
         self._close_flushed = False
         self._flushed = threading.Event()
         self._library_path = support_dir() / "library.excalidrawlib"
+        self._snapshot: Any = None  # set by app.py only for end-to-end probe runs
         ws = self._config.config.workspace
         if ws and Path(ws).is_dir():
             self._set_workspace(Path(ws), persist=False)
@@ -182,6 +183,11 @@ class Api:
     def flushed(self) -> None:
         """UI finished saving everything after a `flush` event."""
         self._flushed.set()
+
+    def debug_snapshot(self, name: str) -> None:
+        """End-to-end probes only: save a PNG of the window into the probe's temp dir."""
+        if self._snapshot is not None:
+            self._snapshot(name)
 
     def log(self, level: str, message: str) -> None:
         js_log.log(logging.getLevelNamesMapping().get(level.upper(), logging.INFO), "%s", message)

@@ -14,7 +14,7 @@ from .storage import atomic_write_text
 
 log = logging.getLogger(__name__)
 
-DEFAULT_WORKSPACE = Path.home() / APP_NAME
+DEFAULT_WORKSPACE = Path(os.environ.get("SKETCHBOARD_DEFAULT_WORKSPACE") or Path.home() / APP_NAME)
 
 
 def support_dir() -> Path:

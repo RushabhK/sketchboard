@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import shutil
 import threading
 import time
@@ -186,7 +187,7 @@ class WorkspaceManager:
         if dest == src:
             return rel
         # Allow case-only renames on case-insensitive APFS.
-        if dest.exists() and dest.resolve() != src.resolve():
+        if dest.exists() and not os.path.samefile(dest, src):
             raise PathError(f"'{name}' already exists")
         src.rename(dest)
         return self.ws.rel(dest)
