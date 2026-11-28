@@ -78,7 +78,7 @@ interface PyApi {
   list_templates(): Promise<TreeNode[]>;
   load_library(): Promise<string | null>;
   save_library(content: string): Promise<void>;
-  import_dialog(): Promise<{ diagrams: string[]; images: ImportedImage[] } | null>;
+  import_dialog(destDir: string): Promise<{ diagrams: string[]; images: ImportedImage[] } | null>;
   export(kind: ExportKind, suggestedName: string, data: ExportPayload): Promise<ExportResult | null>;
   copy_png(pngBase64: string): Promise<void>;
 }

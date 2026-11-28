@@ -5,6 +5,8 @@ description = "Local-first Excalidraw whiteboard for system design diagrams (mac
 readme = "README.md"
 requires-python = "==3.13.*"
 dependencies = [
+    "brotli==1.2.1",
+    "fonttools==4.69.1",
     "pillow==13.0.0",
     "pywebview==6.2.1",
     "reportlab==5.1.2",
@@ -46,7 +48,7 @@ mypy_path = "backend"
 packages = ["sketchboard"]
 
 [[tool.mypy.overrides]]
-module = ["webview.*", "send2trash.*", "svglib.*", "reportlab.*", "AppKit.*", "Foundation.*", "objc.*", "PyObjCTools.*"]
+module = ["webview.*", "fontTools.*", "send2trash.*", "svglib.*", "reportlab.*", "AppKit.*", "Foundation.*", "objc.*", "PyObjCTools.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

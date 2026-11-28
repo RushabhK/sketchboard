@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import os
 import threading
 from pathlib import Path
 from typing import Any, TypedDict
@@ -138,7 +139,7 @@ class Api:
         if rels:
             self._emit("open-files", {"paths": rels})
 
-    def _resolve_external(self, paths: list[Path]) -> list[str]:
+    def _resolve_external(self, paths: list[Path], dest_dir: str = "") -> list[str]:
         manager = self._ws()
         rels: list[str] = []
         for path in paths:
@@ -149,7 +150,7 @@ class Api:
                 rels.append(manager.ws.rel(path))
             except PathError:
                 # Outside the workspace: copy it into the workspace root.
-                rels.append(manager.import_file(path, ""))
+                rels.append(manager.import_file(path, dest_dir))
         return rels
 
     # ------------------------------------------------------------------ app / config
@@ -185,6 +186,11 @@ class Api:
     def flushed(self) -> None:
         """UI finished saving everything after a `flush` event."""
         self._flushed.set()
+
+    def _probe_answer(self, env: str) -> tuple[str, ...] | None:
+        """In probe runs, native dialogs (which are modal) are answered from env vars."""
+        value = os.environ.get(env) if self._snapshot is not None else None
+        return tuple(value.split(os.pathsep)) if value else None
 
     def debug_snapshot(self, name: str) -> None:
         """End-to-end probes only: save a PNG of the window into the probe's temp dir."""
@@ -293,9 +299,10 @@ class Api:
 
     # ------------------------------------------------------------------ import / export
 
-    def import_dialog(self) -> dict[str, Any] | None:
-        """Open dialog for .excalidraw files and images (not inside the workspace)."""
-        result = self._window.create_file_dialog(
+    def import_dialog(self, dest_dir: str = "") -> dict[str, Any] | None:
+        """Open dialog for .excalidraw files and images. Diagrams from outside the
+        workspace are copied into `dest_dir`; images are returned for the canvas."""
+        result = self._probe_answer("SKETCHBOARD_PROBE_IMPORT") or self._window.create_file_dialog(
             10,
             allow_multiple=True,
             file_types=(
@@ -315,7 +322,7 @@ class Api:
                 images.append(
                     {"name": p.name, "mime": mime, "dataURL": f"data:{mime};base64,{data}"}
                 )
-        return {"diagrams": self._resolve_external(diagrams), "images": images}
+        return {"diagrams": self._resolve_external(diagrams, dest_dir), "images": images}
 
     def export(self, kind: str, suggested_name: str, data: dict[str, Any]) -> dict[str, Any] | None:
         """Show a native Save dialog, then write the export. `data` has `text` and/or `png`."""
@@ -323,8 +330,16 @@ class Api:
             raise ExportError(f"Unknown export kind {kind!r}")
         cfg = self._config.config
         directory = cfg.last_export_dir or str(Path.home() / "Desktop")
-        target = self._window.create_file_dialog(
-            30, directory=directory, save_filename=suggested_name, file_types=(FILE_TYPES[kind],)
+        probe_dir = self._probe_answer("SKETCHBOARD_PROBE_EXPORT_DIR")
+        target = (
+            str(Path(probe_dir[0]) / suggested_name)
+            if probe_dir
+            else self._window.create_file_dialog(
+                30,
+                directory=directory,
+                save_filename=suggested_name,
+                file_types=(FILE_TYPES[kind],),
+            )
         )
         if not target:
             return None

@@ -32,6 +32,8 @@ interface Doc {
   scene: Scene | null;
   savedHash: string;
   savedContent: string;
+  /** Hash at the last onChange, so the autosave debounce restarts only on real edits. */
+  lastHash: string;
   view: ViewState | null;
 }
 
@@ -96,6 +98,7 @@ class DocStore {
         scene: null,
         savedHash: "",
         savedContent: "",
+        lastHash: "",
         view: null,
       });
       this.tabs.push(path);
@@ -116,6 +119,7 @@ class DocStore {
       if (!doc) return;
       doc.scene = scene;
       doc.savedHash = sceneHash(scene);
+      doc.lastHash = doc.savedHash;
       doc.savedContent = content;
       this.patch(path, { status: "ready", dirty: false, conflict: false, missing: false, error: undefined, revision: doc.meta.revision + 1 });
     } catch (err) {
@@ -140,9 +144,13 @@ class DocStore {
     if (!doc || doc.meta.status !== "ready") return;
     doc.scene = scene;
     doc.view = view;
-    const dirty = sceneHash(scene) !== doc.savedHash;
+    const hash = sceneHash(scene);
+    const changed = hash !== doc.lastHash;
+    doc.lastHash = hash;
+    const dirty = hash !== doc.savedHash;
     if (dirty !== doc.meta.dirty) this.patch(path, { dirty });
-    if (dirty) this.onDirty(path);
+    // onChange also fires for pointer moves, scrolling, selection…: only edits count.
+    if (dirty && changed) this.onDirty(path);
   }
 
   /** Hook for autosave (set by the app). */

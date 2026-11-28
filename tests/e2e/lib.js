@@ -17,9 +17,13 @@ function key(el, k, opts = {}) {
   el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...opts }));
 }
 const results = {};
+const seenToasts = [];
+new MutationObserver(() => $$(".toast").forEach((t) => { if (!seenToasts.includes(t.textContent)) seenToasts.push(t.textContent); }))
+  .observe(document.body, { childList: true, subtree: true });
 function check(name, cond, extra) { results[name] = cond ? "ok" : "FAIL" + (extra !== undefined ? " " + JSON.stringify(extra) : ""); }
 async function run(fn) {
   try { await fn(); } catch (e) { results.__error = String(e) + " @ " + (e && e.stack); }
+  if (Object.values(results).some((v) => v !== "ok") || results.__error) results.__toasts = seenToasts;
   const failed = Object.entries(results).filter(([k, v]) => v !== "ok");
   return { passed: failed.length === 0, results };
 }

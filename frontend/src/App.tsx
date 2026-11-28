@@ -4,7 +4,12 @@ import { api, on, type InitState, type TreeNode } from "./bridge";
 import { Canvas, type Theme } from "./components/Canvas";
 import { Onboarding } from "./components/Onboarding";
 import { Sidebar, type SidebarActions } from "./components/Sidebar";
+import { Dropdown } from "./components/Dropdown";
+import { ExportDialog } from "./components/ExportDialog";
 import { TabBar } from "./components/TabBar";
+import { ExportIcon } from "./components/icons";
+import { copyPng, exportDiagram, hasSelection, selectionOf, type ExportOptions } from "./exporter";
+import { insertImages } from "./images";
 import { SidebarIcon } from "./components/icons";
 import { docs, useDocs } from "./docs";
 import { convertToExcalidrawElements } from "@excalidraw/excalidraw";
@@ -33,6 +38,8 @@ export default function App() {
   const [selected, setSelected] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [exportDialog, setExportDialog] = useState<ExportOptions | null>(null);
+  const exportPrefs = useRef({ scale: 2 as 1 | 2 | 3, background: true });
   const excalidrawApi = useRef<ExcalidrawImperativeAPI | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const snap = useDocs();
@@ -114,6 +121,10 @@ export default function App() {
         setSidebarCollapsed(state.sidebarCollapsed);
         setSidebarWidth(state.sidebarWidth);
         setTheme(state.theme);
+        exportPrefs.current = {
+          scale: ([1, 2, 3].includes(state.exportScale) ? state.exportScale : 2) as 1 | 2 | 3,
+          background: state.exportBackground,
+        };
         if (state.workspace) {
           setWorkspace(state.workspace);
           void restoreSession(state);
@@ -228,6 +239,56 @@ export default function App() {
     await refreshTree();
   };
 
+  // ---------------------------------------------------------------- export / import
+  const runExport = useCallback(
+    async (opts: ExportOptions) => {
+      const ex = excalidrawApi.current;
+      const active = docs.activePath;
+      if (!ex || !active) return toast("Open a diagram to export it");
+      try {
+        const result = await exportDiagram(ex, displayName(active), opts);
+        if (result) {
+          const note = result.method === "pdf-raster" ? " (raster fallback)" : "";
+          toast(`Exported ${result.path.split("/").pop()}${note}`);
+        }
+      } catch (err) {
+        fail(err);
+      }
+    },
+    [toast, fail],
+  );
+
+  const openExportDialog = useCallback(
+    (kind: ExportOptions["kind"] = "png") => {
+      if (!excalidrawApi.current || !docs.activePath) return toast("Open a diagram to export it");
+      const selectedIds = selectionOf(excalidrawApi.current);
+      setExportDialog({ kind, ...exportPrefs.current, selectionOnly: selectedIds.length > 0, selectedIds });
+    },
+    [toast],
+  );
+
+  const importDialog = useCallback(async () => {
+    const active = docs.activePath;
+    const dest = selected ? selectedDirOf(selected, tree) : active ? parentDir(active) : "";
+    try {
+      const result = await api.import_dialog(dest);
+      if (!result) return;
+      await refreshTree();
+      for (const path of result.diagrams) await docs.open(path);
+      if (result.images.length) {
+        if (!docs.activePath) {
+          const path = await api.create_diagram(dest, result.images[0]!.name.replace(/\.[^.]+$/, ""), null);
+          await refreshTree();
+          await docs.open(path);
+        }
+        const ex = await waitForApi(excalidrawApi);
+        await insertImages(ex, result.images);
+      }
+    } catch (err) {
+      fail(err);
+    }
+  }, [selected, tree, refreshTree, fail]);
+
   // ---------------------------------------------------------------- menu actions
   const handleMenu = useCallback(
     async (action: string) => {
@@ -280,6 +341,25 @@ export default function App() {
         case "toggle-grid":
           if (ex) ex.updateScene({ appState: { gridModeEnabled: !ex.getAppState().gridModeEnabled } });
           return;
+        case "export-dialog":
+          return openExportDialog();
+        case "export-png":
+        case "export-jpeg":
+        case "export-svg":
+        case "export-pdf":
+        case "export-excalidraw":
+          return openExportDialog(action.slice(7) as ExportOptions["kind"]);
+        case "copy-png":
+          if (!ex || !active) return toast("Open a diagram to copy it");
+          try {
+            await copyPng(ex, hasSelection(ex));
+            toast(hasSelection(ex) ? "Copied selection as PNG" : "Copied as PNG");
+          } catch (err) {
+            fail(err);
+          }
+          return;
+        case "import":
+          return importDialog();
         case "undo":
         case "redo":
           return undoRedo(action);
@@ -287,7 +367,7 @@ export default function App() {
           console.warn(`Unhandled menu action ${action}`);
       }
     },
-    [newDiagram, newFolder, selected, tree, toast, fail],
+    [newDiagram, newFolder, selected, tree, toast, fail, openExportDialog, importDialog],
   );
 
   const handleMenuRef = useRef(handleMenu);
@@ -356,6 +436,24 @@ export default function App() {
           )}
           <TabBar snap={snap} onActivate={(p) => docs.setActive(p)} onClose={(p) => void docs.close(p)} />
           <div className="topbar-spacer" />
+          <Dropdown
+            title="Export (⇧⌘E)"
+            trigger={
+              <>
+                <ExportIcon /> Export
+              </>
+            }
+            items={[
+              { label: "Export…", shortcut: "⇧⌘E", onSelect: () => openExportDialog() },
+              { label: "PNG…", onSelect: () => openExportDialog("png"), separatorBefore: true },
+              { label: "JPEG…", onSelect: () => openExportDialog("jpeg") },
+              { label: "SVG…", onSelect: () => openExportDialog("svg") },
+              { label: "PDF…", onSelect: () => openExportDialog("pdf") },
+              { label: ".excalidraw…", onSelect: () => openExportDialog("excalidraw") },
+              { label: "Copy as PNG", shortcut: "⇧⌘C", onSelect: () => void handleMenu("copy-png"), separatorBefore: true },
+              { label: "Import…", shortcut: "⌘O", onSelect: () => void importDialog(), separatorBefore: true },
+            ]}
+          />
           {status && (
             <span className={`save-status ${status}`} title={activeMeta?.error}>
               {status === "saved" ? "Saved" : status === "saving" ? "Saving…" : status === "error" ? "Save failed" : "Unsaved"}
@@ -412,6 +510,19 @@ export default function App() {
           )}
         </div>
       </main>
+      {exportDialog && (
+        <ExportDialog
+          initial={exportDialog}
+          canSelect={(exportDialog.selectedIds?.length ?? 0) > 0}
+          onCancel={() => setExportDialog(null)}
+          onExport={(opts) => {
+            setExportDialog(null);
+            exportPrefs.current = { scale: opts.scale, background: opts.background };
+            void api.save_prefs({ exportScale: opts.scale, exportBackground: opts.background }).catch(() => {});
+            void runExport(opts);
+          }}
+        />
+      )}
       <div className="toasts">
         {toasts.map((t) => (
           <div key={t.id} className={`toast ${t.kind}`}>
@@ -421,6 +532,15 @@ export default function App() {
       </div>
     </div>
   );
+}
+
+async function waitForApi(ref: { current: ExcalidrawImperativeAPI | null }): Promise<ExcalidrawImperativeAPI> {
+  // The canvas remounts per tab; wait for the instance showing the active diagram.
+  const ready = () => ref.current && ref.current.getAppState().name === docs.activePath;
+  for (let i = 0; i < 100 && !ready(); i++) await new Promise((r) => setTimeout(r, 50));
+  if (!ref.current || !ready()) throw new Error("Canvas is not ready");
+  await new Promise((r) => setTimeout(r, 100));
+  return ref.current;
 }
 
 async function restoreSession(state: InitState) {

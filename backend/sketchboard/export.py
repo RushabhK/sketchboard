@@ -78,9 +78,47 @@ def validate_png(png: bytes) -> None:
         raise ExportError(f"Invalid PNG data: {exc}") from exc
 
 
-# Excalidraw inlines its fonts as huge base64 @font-face rules; svglib cannot use them
-# and parsing them is slow, so drop them before converting.
+# Excalidraw inlines the (subset) fonts it used as base64 woff2 @font-face rules.
 _FONT_FACE = re.compile(r"@font-face\s*{[^}]*}", re.S)
+_FACE_FAMILY = re.compile(r"font-family:\s*['\"]?([^;'\"]+)['\"]?\s*;")
+_FACE_SRC = re.compile(
+    r"url\(\s*['\"]?data:font/(?:woff2|woff|ttf|otf)[^;,]*;base64,([A-Za-z0-9+/=]+)"
+)
+
+
+def _register_embedded_fonts(svg: str) -> None:
+    """Register the SVG's embedded fonts (e.g. Excalifont) with svglib/reportlab, so the
+    PDF keeps the hand-drawn look. Best effort: anything unusable falls back to Helvetica."""
+    import hashlib
+    import tempfile
+
+    from fontTools.ttLib import TTFont
+    from svglib.fonts import get_global_font_map
+
+    seen: set[str] = set()
+    for rule in _FONT_FACE.findall(svg):
+        family_match, src_match = _FACE_FAMILY.search(rule), _FACE_SRC.search(rule)
+        if not family_match or not src_match:
+            continue
+        family = family_match.group(1).strip()
+        if family in seen:
+            continue
+        try:
+            data = base64.b64decode(src_match.group(1))
+            font = TTFont(io.BytesIO(data))
+            if "glyf" not in font:  # reportlab only embeds TrueType outlines
+                continue
+            font.flavor = None
+            digest = hashlib.sha1(data).hexdigest()[:10]
+            ttf = Path(tempfile.gettempdir()) / f"sketchboard-{digest}.ttf"
+            if not ttf.exists():
+                font.save(str(ttf))
+            get_global_font_map().register_font(
+                family, str(ttf), rlgFontName=f"SB-{family}-{digest}"
+            )
+            seen.add(family)
+        except Exception as exc:
+            log.info("Embedded font %s not usable for PDF: %s", family, exc)
 
 
 def svg_to_pdf_vector(svg: str) -> bytes:
@@ -88,7 +126,8 @@ def svg_to_pdf_vector(svg: str) -> bytes:
     from reportlab.graphics import renderPDF
     from svglib.svglib import svg2rlg
 
-    cleaned = _FONT_FACE.sub("", svg)
+    _register_embedded_fonts(svg)
+    cleaned = _FONT_FACE.sub("", svg)  # huge base64 rules slow svglib's CSS parser
     drawing = svg2rlg(io.BytesIO(cleaned.encode("utf-8")))
     if drawing is None or not drawing.width or not drawing.height:
         raise ExportError("SVG could not be converted")
