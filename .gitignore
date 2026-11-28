@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+build/
+dist/
+*.dmg
+.DS_Store
+.idea/
+.claude/settings.local.json
+frontend/node_modules/
+frontend/dist/
+frontend/public/fonts/
