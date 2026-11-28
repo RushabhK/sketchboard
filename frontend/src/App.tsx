@@ -7,7 +7,11 @@ import { Sidebar, type SidebarActions } from "./components/Sidebar";
 import { Dropdown } from "./components/Dropdown";
 import { ExportDialog } from "./components/ExportDialog";
 import { TabBar } from "./components/TabBar";
-import { ExportIcon } from "./components/icons";
+import { TemplatePicker } from "./components/TemplatePicker";
+import { Timer } from "./components/Timer";
+import { defaultLibrary, parseLibrary, serializeLibrary } from "./library";
+import { INTERVIEW_TEMPLATE_NAME, interviewTemplate } from "./templates";
+import { ExportIcon, TemplateIcon } from "./components/icons";
 import { copyPng, exportDiagram, hasSelection, selectionOf, type ExportOptions } from "./exporter";
 import { insertImages } from "./images";
 import { SidebarIcon } from "./components/icons";
@@ -39,6 +43,10 @@ export default function App() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [exportDialog, setExportDialog] = useState<ExportOptions | null>(null);
+  const [templatePicker, setTemplatePicker] = useState(false);
+  const [library, setLibrary] = useState<LibraryItems | null>(null);
+  const [timer, setTimer] = useState<{ endsAt: number; minutes: number } | null>(null);
+  const timerDone = useRef(false);
   const exportPrefs = useRef({ scale: 2 as 1 | 2 | 3, background: true });
   const excalidrawApi = useRef<ExcalidrawImperativeAPI | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -125,8 +133,10 @@ export default function App() {
           scale: ([1, 2, 3].includes(state.exportScale) ? state.exportScale : 2) as 1 | 2 | 3,
           background: state.exportBackground,
         };
+        void loadLibrary().then(setLibrary);
         if (state.workspace) {
           setWorkspace(state.workspace);
+          if (state.freshWorkspace) void seedTemplates();
           void restoreSession(state);
         }
       },
@@ -289,6 +299,43 @@ export default function App() {
     }
   }, [selected, tree, refreshTree, fail]);
 
+  // ---------------------------------------------------------------- templates / library / timer
+  const newFromTemplate = useCallback(
+    async (template: TreeNode | null) => {
+      setTemplatePicker(false);
+      const active = docs.activePath;
+      let parent = selected ? selectedDirOf(selected, tree) : active ? parentDir(active) : "";
+      if (parent === "templates" || parent.startsWith("templates/")) parent = "";
+      try {
+        const content = template ? (await api.read_diagram(template.path)).content : null;
+        const path = await api.create_diagram(parent, template ? displayName(template.name) : "Untitled", content);
+        await refreshTree();
+        await docs.open(path);
+        setSelected(path);
+        setRenaming(path);
+        setSidebarCollapsed(false);
+      } catch (err) {
+        fail(err);
+      }
+    },
+    [selected, tree, refreshTree, fail],
+  );
+
+  const onLibraryChange = useCallback((items: LibraryItems) => {
+    setLibrary(items);
+    void api.save_library(serializeLibrary(items)).catch(() => {});
+  }, []);
+
+  const startTimer = useCallback((minutes: number) => {
+    timerDone.current = false;
+    setTimer({ endsAt: Date.now() + minutes * 60_000, minutes });
+  }, []);
+  const onTimerDone = useCallback(() => {
+    if (timerDone.current) return;
+    timerDone.current = true;
+    toast("Time's up!");
+  }, [toast]);
+
   // ---------------------------------------------------------------- menu actions
   const handleMenu = useCallback(
     async (action: string) => {
@@ -321,6 +368,7 @@ export default function App() {
             await docs.saveAll();
             for (const p of docs.tabList()) docs.forget(p);
             setWorkspace(choice.workspace);
+            if (choice.fresh) await seedTemplates();
             toast(`Workspace: ${choice.workspace}`);
           }
           return;
@@ -341,6 +389,14 @@ export default function App() {
         case "toggle-grid":
           if (ex) ex.updateScene({ appState: { gridModeEnabled: !ex.getAppState().gridModeEnabled } });
           return;
+        case "new-from-template":
+          return setTemplatePicker(true);
+        case "timer-45":
+          return startTimer(45);
+        case "timer-60":
+          return startTimer(60);
+        case "timer-stop":
+          return setTimer(null);
         case "export-dialog":
           return openExportDialog();
         case "export-png":
@@ -367,7 +423,7 @@ export default function App() {
           console.warn(`Unhandled menu action ${action}`);
       }
     },
-    [newDiagram, newFolder, selected, tree, toast, fail, openExportDialog, importDialog],
+    [newDiagram, newFolder, selected, tree, toast, fail, openExportDialog, importDialog, startTimer],
   );
 
   const handleMenuRef = useRef(handleMenu);
@@ -400,6 +456,7 @@ export default function App() {
         defaultWorkspace={init.defaultWorkspace}
         onChosen={(c) => {
           setWorkspace(c.workspace);
+          if (c.fresh) void seedTemplates().then(() => api.list_tree().then(setTree));
         }}
       />
     );
@@ -436,6 +493,16 @@ export default function App() {
           )}
           <TabBar snap={snap} onActivate={(p) => docs.setActive(p)} onClose={(p) => void docs.close(p)} />
           <div className="topbar-spacer" />
+          <Timer
+            endsAt={timer?.endsAt ?? null}
+            minutes={timer?.minutes ?? null}
+            onStart={startTimer}
+            onStop={() => setTimer(null)}
+            onDone={onTimerDone}
+          />
+          <button className="btn" title="New from Template (⇧⌘N)" onClick={() => setTemplatePicker(true)}>
+            <TemplateIcon /> New
+          </button>
           <Dropdown
             title="Export (⇧⌘E)"
             trigger={
@@ -483,15 +550,15 @@ export default function App() {
           </div>
         )}
         <div className="canvas-area">
-          {snap.active && activeMeta?.status === "ready" ? (
+          {snap.active && activeMeta?.status === "ready" && library ? (
             <Canvas
               path={snap.active}
               revision={activeMeta.revision}
               theme={theme}
-              libraryItems={null as LibraryItems | null}
+              libraryItems={library}
               onApi={(a) => (excalidrawApi.current = a)}
               onThemeChange={setTheme}
-              onLibraryChange={() => {}}
+              onLibraryChange={onLibraryChange}
               onMenuAction={(a) => void handleMenu(a)}
               onDropFiles={(files) => void importFiles(files, snap.active ? parentDir(snap.active) : "")}
             />
@@ -510,6 +577,9 @@ export default function App() {
           )}
         </div>
       </main>
+      {templatePicker && (
+        <TemplatePicker onPick={(t) => void newFromTemplate(t)} onCancel={() => setTemplatePicker(false)} />
+      )}
       {exportDialog && (
         <ExportDialog
           initial={exportDialog}
@@ -532,6 +602,24 @@ export default function App() {
       </div>
     </div>
   );
+}
+
+/** Built-in library on first run; afterwards the saved library (user edits kept). */
+async function loadLibrary(): Promise<LibraryItems> {
+  const saved = await api.load_library().catch(() => null);
+  return (saved && parseLibrary(saved)) || defaultLibrary();
+}
+
+/** New workspaces get the interview template in templates/. */
+async function seedTemplates() {
+  try {
+    const existing = await api.list_templates();
+    if (!existing.some((t) => displayName(t.name) === INTERVIEW_TEMPLATE_NAME)) {
+      await api.create_diagram("templates", INTERVIEW_TEMPLATE_NAME, interviewTemplate());
+    }
+  } catch (err) {
+    console.warn("Could not create the default template", err);
+  }
 }
 
 async function waitForApi(ref: { current: ExcalidrawImperativeAPI | null }): Promise<ExcalidrawImperativeAPI> {

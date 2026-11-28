@@ -735,3 +735,33 @@ code {
 .list-item small {
   color: var(--muted);
 }
+
+/* ------------------------------------------------------------------ timer */
+.timer,
+.btn > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer small {
+  color: var(--muted);
+}
+
+.timer.low {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.timer.over {
+  color: var(--danger);
+  font-weight: 600;
+  animation: blink 1s steps(2, start) infinite;
+}
+
+@keyframes blink {
+  to {
+    visibility: hidden;
+  }
+}
