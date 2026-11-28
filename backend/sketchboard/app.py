@@ -144,7 +144,7 @@ def main(argv: list[str] | None = None) -> None:
         height=900,
         min_size=(800, 500),
         text_select=True,
-        background_color="#121212" if _system_dark() else "#FFFFFF",
+        background_color="#FFFFFF",
     )
     assert window is not None
     api._attach(window)
@@ -167,16 +167,6 @@ def _snapshot_path(name: str) -> Path:
     base = Path(os.environ.get("E2E_TMP") or ".")
     safe = "".join(c for c in name if c.isalnum() or c in "-_") or "snapshot"
     return base / f"{safe}.png"
-
-
-def _system_dark() -> bool:
-    try:
-        from Foundation import NSUserDefaults
-
-        style = NSUserDefaults.standardUserDefaults().stringForKey_("AppleInterfaceStyle")
-        return bool(style == "Dark")
-    except Exception:
-        return False
 
 
 if __name__ == "__main__":

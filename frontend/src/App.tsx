@@ -4,6 +4,7 @@ import { api, on, type InitState, type TreeNode } from "./bridge";
 import { Canvas, type Theme } from "./components/Canvas";
 import { Onboarding } from "./components/Onboarding";
 import { Sidebar, type SidebarActions } from "./components/Sidebar";
+import { TabBar } from "./components/TabBar";
 import { SidebarIcon } from "./components/icons";
 import { docs, useDocs } from "./docs";
 import { convertToExcalidrawElements } from "@excalidraw/excalidraw";
@@ -13,7 +14,7 @@ import { displayName, parentDir } from "./scene";
 let initPromise: Promise<InitState> | null = null;
 const initOnce = () => (initPromise ??= api.init());
 
-const systemTheme = (): Theme => (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+const AUTOSAVE_MS = 1000;
 
 interface Toast {
   id: number;
@@ -26,7 +27,7 @@ export default function App() {
   const [bootError, setBootError] = useState<string | null>(null);
   const [workspace, setWorkspace] = useState<string | null>(null);
   const [tree, setTree] = useState<TreeNode[]>([]);
-  const [theme, setTheme] = useState<Theme>(systemTheme);
+  const [theme, setTheme] = useState<Theme>("light");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(260);
   const [selected, setSelected] = useState<string | null>(null);
@@ -54,6 +55,57 @@ export default function App() {
     }
   }, [fail]);
 
+  // ---------------------------------------------------------------- autosave
+  useEffect(() => {
+    const timers = new Map<string, ReturnType<typeof setTimeout>>();
+    docs.onDirty = (path) => {
+      clearTimeout(timers.get(path));
+      timers.set(
+        path,
+        setTimeout(() => {
+          timers.delete(path);
+          void docs.save(path);
+        }, AUTOSAVE_MS),
+      );
+    };
+    return () => timers.forEach(clearTimeout);
+  }, []);
+
+  // Persist open tabs so they come back on relaunch.
+  const sessionKey = `${snap.tabs.join("\n")}|${snap.active}`;
+  useEffect(() => {
+    if (!init || !workspace) return;
+    const t = setTimeout(() => void api.save_session(snap.tabs, snap.active).catch(() => {}), 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionKey, init, workspace]);
+
+  // ---------------------------------------------------------------- watcher
+  useEffect(() => {
+    const offFs = on("fs-changed", async ({ changed, structural }) => {
+      if (structural) {
+        const next = await api.list_tree().catch(() => null);
+        if (next) {
+          setTree(next);
+          const exists = new Set(allFiles(next));
+          for (const p of docs.tabList()) {
+            if (!exists.has(p)) docs.markMissing(p);
+            else if (docs.getSnapshot().metas[p]?.missing) void docs.externalChange(p);
+          }
+        }
+      }
+      for (const p of changed) if (docs.isOpen(p)) void docs.externalChange(p);
+    });
+    const offOpen = on("open-files", ({ paths }) => {
+      void refreshTree();
+      paths.forEach((p, i) => void docs.open(p, i === paths.length - 1));
+    });
+    return () => {
+      offFs();
+      offOpen();
+    };
+  }, [refreshTree]);
+
   // ---------------------------------------------------------------- boot
   useEffect(() => {
     initOnce().then(
@@ -61,7 +113,11 @@ export default function App() {
         setInit(state);
         setSidebarCollapsed(state.sidebarCollapsed);
         setSidebarWidth(state.sidebarWidth);
-        if (state.workspace) setWorkspace(state.workspace);
+        setTheme(state.theme);
+        if (state.workspace) {
+          setWorkspace(state.workspace);
+          void restoreSession(state);
+        }
       },
       (err: Error) => setBootError(err.message),
     );
@@ -71,21 +127,11 @@ export default function App() {
     if (workspace) void refreshTree();
   }, [workspace, refreshTree]);
 
-  // Follow the system appearance.
-  useEffect(() => {
-    const mq = matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => {
-      const next = systemTheme();
-      setTheme(next);
-      excalidrawApi.current?.updateScene({ appState: { theme: next } });
-    };
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-
+  // Light by default; the user's dark/light choice is remembered in the config.
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    if (init) void api.save_prefs({ theme }).catch(() => {});
+  }, [theme, init]);
 
   // ---------------------------------------------------------------- file actions
   const openDiagram = useCallback((path: string) => void docs.open(path), []);
@@ -198,6 +244,13 @@ export default function App() {
           return;
         case "close-tab":
           return active && docs.close(active);
+        case "next-tab":
+        case "prev-tab": {
+          const tabs = docs.tabList();
+          if (!active || tabs.length < 2) return;
+          const i = tabs.indexOf(active) + (action === "next-tab" ? 1 : -1);
+          return docs.setActive(tabs[(i + tabs.length) % tabs.length]!);
+        }
         case "reveal":
           return api.reveal(active ?? selected ?? "").catch(fail);
         case "change-workspace":
@@ -301,7 +354,7 @@ export default function App() {
               <SidebarIcon />
             </button>
           )}
-          <div className="topbar-title">{snap.active ? displayName(snap.active) : ""}</div>
+          <TabBar snap={snap} onActivate={(p) => docs.setActive(p)} onClose={(p) => void docs.close(p)} />
           <div className="topbar-spacer" />
           {status && (
             <span className={`save-status ${status}`} title={activeMeta?.error}>
@@ -309,6 +362,28 @@ export default function App() {
             </span>
           )}
         </header>
+        {snap.active && activeMeta?.conflict && (
+          <div className="banner">
+            <span>“{displayName(snap.active)}” changed on disk while you were editing.</span>
+            <button className="btn" onClick={() => void docs.reload(snap.active!)}>
+              Reload from Disk
+            </button>
+            <button className="btn" onClick={() => void docs.save(snap.active!)}>
+              Keep Mine
+            </button>
+          </div>
+        )}
+        {snap.active && activeMeta?.missing && !activeMeta.conflict && (
+          <div className="banner">
+            <span>“{displayName(snap.active)}” was moved or deleted on disk.</span>
+            <button className="btn" onClick={() => void docs.save(snap.active!)}>
+              Save Here Again
+            </button>
+            <button className="btn" onClick={() => docs.forget(snap.active!)}>
+              Close Tab
+            </button>
+          </div>
+        )}
         <div className="canvas-area">
           {snap.active && activeMeta?.status === "ready" ? (
             <Canvas
@@ -346,6 +421,24 @@ export default function App() {
       </div>
     </div>
   );
+}
+
+async function restoreSession(state: InitState) {
+  const tabs = [...state.openTabs];
+  for (const p of state.pendingOpen) if (!tabs.includes(p)) tabs.push(p);
+  const active = state.pendingOpen.at(-1) ?? state.activeTab;
+  await Promise.all(tabs.map((p) => docs.open(p, false)));
+  // Tabs whose files are gone are dropped quietly.
+  for (const p of tabs) if (docs.getSnapshot().metas[p]?.status === "error") docs.forget(p);
+  docs.setActive(active && docs.isOpen(active) ? active : (docs.tabList()[0] ?? null));
+}
+
+function allFiles(nodes: TreeNode[], out: string[] = []): string[] {
+  for (const n of nodes) {
+    if (n.kind === "file") out.push(n.path);
+    else allFiles(n.children ?? [], out);
+  }
+  return out;
 }
 
 function selectedDirOf(selected: string | null, tree: TreeNode[]): string {

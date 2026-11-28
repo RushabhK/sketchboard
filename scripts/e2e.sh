@@ -5,7 +5,8 @@ set -eu
 probe="$1"; shift || true
 base="${E2E_BASE:-${TMPDIR:-/tmp}}"
 mkdir -p "$base"
-tmp="$(mktemp -d "$base/sb-e2e.XXXXXX")"
+# E2E_REUSE=<dir> reruns against an earlier probe's workspace/config (relaunch tests).
+tmp="${E2E_REUSE:-$(mktemp -d "$base/sb-e2e.XXXXXX")}"
 cat tests/e2e/lib.js "$probe" > "$tmp/probe.js"
 export SKETCHBOARD_SUPPORT_DIR="$tmp/support"
 export SKETCHBOARD_DEFAULT_WORKSPACE="$tmp/Sketchboard"

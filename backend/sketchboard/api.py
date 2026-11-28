@@ -50,6 +50,7 @@ class InitState(TypedDict):
     sidebarWidth: int
     exportScale: int
     exportBackground: bool
+    theme: str
     pendingOpen: list[str]
 
 
@@ -173,6 +174,7 @@ class Api:
             "sidebarWidth": cfg.sidebar_width,
             "exportScale": cfg.export_scale,
             "exportBackground": cfg.export_background,
+            "theme": cfg.theme if cfg.theme in ("light", "dark") else "light",
             "pendingOpen": pending,
         }
 
@@ -188,6 +190,16 @@ class Api:
         """End-to-end probes only: save a PNG of the window into the probe's temp dir."""
         if self._snapshot is not None:
             self._snapshot(name)
+
+    def debug_external_write(self, rel: str, content: str | None) -> None:
+        """End-to-end probes only: simulate an edit/delete made outside the app (Finder, git)."""
+        if self._snapshot is None:
+            raise PermissionError("Only available in probe runs")
+        path = self._ws().ws.resolve(rel)
+        if content is None:
+            path.unlink()
+        else:
+            path.write_text(content, "utf-8")
 
     def log(self, level: str, message: str) -> None:
         js_log.log(logging.getLevelNamesMapping().get(level.upper(), logging.INFO), "%s", message)
@@ -218,7 +230,10 @@ class Api:
             "sidebarWidth": "sidebar_width",
             "exportScale": "export_scale",
             "exportBackground": "export_background",
+            "theme": "theme",
         }
+        if prefs.get("theme") not in (None, "light", "dark"):
+            raise ValueError("theme must be 'light' or 'dark'")
         self._config.update(**{allowed[k]: v for k, v in prefs.items() if k in allowed})
 
     def reveal(self, rel: str) -> None:

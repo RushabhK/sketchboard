@@ -37,6 +37,7 @@ class Config:
     last_export_dir: str | None = None
     export_scale: int = 2
     export_background: bool = True
+    theme: str = "light"
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Config:

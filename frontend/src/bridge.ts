@@ -20,6 +20,7 @@ export interface InitState {
   sidebarWidth: number;
   exportScale: number;
   exportBackground: boolean;
+  theme: "light" | "dark";
   pendingOpen: string[];
 }
 
@@ -52,6 +53,7 @@ export interface Prefs {
   sidebarWidth?: number;
   exportScale?: number;
   exportBackground?: boolean;
+  theme?: "light" | "dark";
 }
 
 /** Mirrors backend/sketchboard/api.py — keep in sync. */
