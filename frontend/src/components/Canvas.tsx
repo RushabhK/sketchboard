@@ -1,4 +1,4 @@
-import { Excalidraw, MainMenu } from "@excalidraw/excalidraw";
+import { Excalidraw, FONT_FAMILY, MainMenu } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type {
   AppState,
@@ -40,6 +40,10 @@ const UI_OPTIONS: Partial<UIOptions> = {
   tools: { image: true },
 };
 
+// New text uses Cascadia Code by default. A font picked during the session carries over
+// to other tabs (the canvas remounts per tab) until the app restarts.
+let sessionFontFamily: AppState["currentItemFontFamily"] = FONT_FAMILY.Cascadia;
+
 function CanvasImpl(props: Props) {
   const { path, theme, onThemeChange, onApi } = props;
   const themeRef = useRef(theme);
@@ -50,7 +54,12 @@ function CanvasImpl(props: Props) {
     const view = docs.view(path);
     return {
       elements: scene?.elements ?? [],
-      appState: { ...scene?.appState, ...(view ?? {}), theme: themeRef.current },
+      appState: {
+        currentItemFontFamily: sessionFontFamily,
+        ...scene?.appState,
+        ...(view ?? {}),
+        theme: themeRef.current,
+      },
       files: scene?.files ?? {},
       libraryItems: props.libraryItems ?? [],
       scrollToContent: !view,
@@ -67,6 +76,7 @@ function CanvasImpl(props: Props) {
         { scrollX: appState.scrollX, scrollY: appState.scrollY, zoom: appState.zoom },
       );
       if (appState.theme !== themeRef.current) onThemeChange(appState.theme);
+      sessionFontFamily = appState.currentItemFontFamily;
     },
     [path, onThemeChange],
   );
@@ -92,6 +102,9 @@ function CanvasImpl(props: Props) {
         onLibraryChange={props.onLibraryChange}
         UIOptions={UI_OPTIONS}
         handleKeyboardGlobally
+        // Lists Excalidraw's older bundled fonts (Cascadia Code, Virgil, Helvetica) in the
+        // font picker next to Excalifont, Nunito and Comic Shanns.
+        showDeprecatedFonts
         name={path}
       >
         <MainMenu>

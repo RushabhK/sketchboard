@@ -103,6 +103,10 @@ flowchart LR
 **Drawing:** the complete Excalidraw editor: rectangles, diamonds, ellipses, arrows
 that stay bound to shapes, lines, freehand, text, images, frames, eraser, grid,
 snapping, alignment and layering, dark mode, and all of Excalidraw's keyboard shortcuts.
+New text uses **Cascadia Code** by default, a clean monospaced font that suits service
+names, endpoints, config keys and code snippets. Switch to Excalifont (hand-drawn),
+Nunito or Comic Shanns from the font picker at any time; your choice carries across tabs
+for the rest of the session. All fonts are embedded in SVG and PDF exports.
 
 **Organizing:**
 - **Workspace folder** chosen on first launch (default `~/Sketchboard`, created with a
@@ -171,7 +175,7 @@ flowchart LR
 | ⌃⌘S | Toggle sidebar |
 | ⌘, | Settings |
 
-Excalidraw's own shortcuts work too (tools 1–0, ⌘Z, ⌘D, ⌘[ ], ⌘⇧[ ], and so on).
+Excalidraw's own shortcuts work too (tools 1–0, ⌘Z, ⌘D, ⌘[ ] and ⌘⌥[ ] for layering, and so on).
 
 ## Installation
 
@@ -364,12 +368,12 @@ packaged app, set `E2E_APP=dist/Sketchboard.app/Contents/MacOS/Sketchboard`.
   network directive to local sources. `'unsafe-eval'` is allowed only because pywebview
   returns bridge results through `eval()`.
 - **PDF via svglib + reportlab instead of cairosvg:** no native cairo libraries to
-  bundle. The SVG's embedded Excalifont subset is converted with fontTools and
-  registered with reportlab, so PDF text keeps the hand-drawn look.
+  bundle. The font subsets embedded in the SVG (Excalifont, Cascadia Code …) are
+  converted with fontTools and registered with reportlab, so PDF text keeps its look.
 - **Native menu built with PyObjC:** pywebview's menu API has no keyboard shortcuts.
   Shortcuts that Excalidraw would otherwise consume (such as ⇧⌘E) are caught first by
-  the UI (`frontend/src/shortcuts.ts`), so nothing fires twice. Tab switching uses ⌃Tab
-  because ⌘⇧[ ] belong to Excalidraw's layer ordering.
+  the UI (`frontend/src/shortcuts.ts`), so nothing fires twice. Tab switching uses ⌃Tab,
+  as in Safari.
 - **One Excalidraw instance, remounted per tab:** simple and isolated. Each tab keeps
   its scene, scroll and zoom.
 - **Standard file format:** library items and templates are generated with Excalidraw's
