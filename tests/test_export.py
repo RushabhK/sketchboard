@@ -10,7 +10,9 @@ from PIL import Image
 from sketchboard.export import ExportError, png_to_jpeg, with_extension, write_export
 
 SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">
-<style class="style-fonts">@font-face { font-family: Excalifont; src: url(data:font/woff2;base64,AAAA); }</style>
+<style class="style-fonts">
+@font-face { font-family: Excalifont; src: url(data:font/woff2;base64,AAAA); }
+</style>
 <rect x="10" y="10" width="180" height="80" fill="#a5d8ff" stroke="#1e1e1e"/>
 <text x="100" y="55" font-family="Excalifont, Segoe UI Emoji" text-anchor="middle">API</text>
 </svg>"""
