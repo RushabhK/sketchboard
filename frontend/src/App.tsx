@@ -6,14 +6,16 @@ import { Onboarding } from "./components/Onboarding";
 import { Sidebar, type SidebarActions } from "./components/Sidebar";
 import { Dropdown } from "./components/Dropdown";
 import { ExportDialog } from "./components/ExportDialog";
+import { Settings } from "./components/Settings";
 import { TabBar } from "./components/TabBar";
 import { TemplatePicker } from "./components/TemplatePicker";
 import { Timer } from "./components/Timer";
 import { defaultLibrary, parseLibrary, serializeLibrary } from "./library";
 import { INTERVIEW_TEMPLATE_NAME, interviewTemplate } from "./templates";
-import { ExportIcon, TemplateIcon } from "./components/icons";
+import { ExportIcon, GearIcon, TemplateIcon } from "./components/icons";
 import { copyPng, exportDiagram, hasSelection, selectionOf, type ExportOptions } from "./exporter";
 import { insertImages } from "./images";
+import { installShortcuts } from "./shortcuts";
 import { SidebarIcon } from "./components/icons";
 import { docs, useDocs } from "./docs";
 import { convertToExcalidrawElements } from "@excalidraw/excalidraw";
@@ -44,6 +46,7 @@ export default function App() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [exportDialog, setExportDialog] = useState<ExportOptions | null>(null);
   const [templatePicker, setTemplatePicker] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [library, setLibrary] = useState<LibraryItems | null>(null);
   const [timer, setTimer] = useState<{ endsAt: number; minutes: number } | null>(null);
   const timerDone = useRef(false);
@@ -153,6 +156,13 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     if (init) void api.save_prefs({ theme }).catch(() => {});
   }, [theme, init]);
+
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+  const applyTheme = useCallback((next: Theme) => {
+    excalidrawApi.current?.updateScene({ appState: { theme: next } });
+    setTheme(next);
+  }, []);
 
   // ---------------------------------------------------------------- file actions
   const openDiagram = useCallback((path: string) => void docs.open(path), []);
@@ -361,8 +371,9 @@ export default function App() {
         }
         case "reveal":
           return api.reveal(active ?? selected ?? "").catch(fail);
-        case "change-workspace":
-        case "settings": {
+        case "settings":
+          return setSettingsOpen(true);
+        case "change-workspace": {
           const choice = await api.choose_workspace().catch(fail);
           if (choice) {
             await docs.saveAll();
@@ -380,12 +391,7 @@ export default function App() {
           setTimeout(() => searchRef.current?.focus(), 0);
           return;
         case "toggle-theme":
-          if (ex) {
-            const next = ex.getAppState().theme === "dark" ? "light" : "dark";
-            ex.updateScene({ appState: { theme: next } });
-            setTheme(next);
-          }
-          return;
+          return applyTheme(themeRef.current === "dark" ? "light" : "dark");
         case "toggle-grid":
           if (ex) ex.updateScene({ appState: { gridModeEnabled: !ex.getAppState().gridModeEnabled } });
           return;
@@ -431,11 +437,13 @@ export default function App() {
 
   useEffect(() => {
     const offMenu = on("menu", ({ action }) => void handleMenuRef.current(action));
+    const offKeys = installShortcuts((action) => void handleMenuRef.current(action));
     const offFlush = on("flush", () => {
       void docs.saveAll().finally(() => api.flushed());
     });
     return () => {
       offMenu();
+      offKeys();
       offFlush();
     };
   }, []);
@@ -502,6 +510,9 @@ export default function App() {
           />
           <button className="btn" title="New from Template (⇧⌘N)" onClick={() => setTemplatePicker(true)}>
             <TemplateIcon /> New
+          </button>
+          <button className="icon-btn" title="Settings (⌘,)" onClick={() => setSettingsOpen(true)}>
+            <GearIcon />
           </button>
           <Dropdown
             title="Export (⇧⌘E)"
@@ -577,6 +588,20 @@ export default function App() {
           )}
         </div>
       </main>
+      {settingsOpen && init && (
+        <Settings
+          workspace={workspace}
+          version={init.version}
+          theme={theme}
+          onTheme={applyTheme}
+          onChangeWorkspace={() => {
+            setSettingsOpen(false);
+            void handleMenu("change-workspace");
+          }}
+          onReveal={() => void api.reveal("").catch(fail)}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
       {templatePicker && (
         <TemplatePicker onPick={(t) => void newFromTemplate(t)} onCancel={() => setTemplatePicker(false)} />
       )}

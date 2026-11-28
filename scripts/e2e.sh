@@ -14,5 +14,11 @@ export SKETCHBOARD_PROBE="$tmp/probe.js"
 export SKETCHBOARD_PROBE_QUIT=1
 export E2E_TMP="$tmp"
 [ -n "${E2E_SETUP:-}" ] && sh -c "$E2E_SETUP"
-perl -e 'alarm 120; exec @ARGV' .venv/bin/python -m sketchboard.app "$@" 2>&1 | grep -E "PROBE|ERROR|Traceback|sketchboard.ui" | cut -c1-3000
+# E2E_APP=dist/Sketchboard.app/Contents/MacOS/Sketchboard tests the packaged app.
+if [ -n "${E2E_APP:-}" ]; then set -- "$E2E_APP" "$@"; else set -- .venv/bin/python -m sketchboard.app "$@"; fi
+if [ -n "${E2E_RAW:-}" ]; then
+  perl -e 'alarm 120; exec @ARGV' "$@" 2>&1
+else
+  perl -e 'alarm 120; exec @ARGV' "$@" 2>&1 | grep -E "PROBE|ERROR|Traceback|sketchboard.ui" | cut -c1-3000
+fi
 echo "workspace: $tmp"

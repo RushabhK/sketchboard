@@ -207,6 +207,69 @@ class Api:
         else:
             path.write_text(content, "utf-8")
 
+    def debug_key(self, chars: str, modifiers: list[str]) -> None:
+        """End-to-end probes only: post a real key-down NSEvent to the app, exercising
+        the same WKWebView -> menu key-equivalent path as a physical keyboard."""
+        if self._snapshot is None:
+            raise PermissionError("Only available in probe runs")
+        import AppKit
+        from PyObjCTools import AppHelper
+
+        flags = 0
+        for m in modifiers:
+            flags |= {
+                "cmd": AppKit.NSEventModifierFlagCommand,
+                "shift": AppKit.NSEventModifierFlagShift,
+                "opt": AppKit.NSEventModifierFlagOption,
+                "ctrl": AppKit.NSEventModifierFlagControl,
+            }[m]
+
+        # macOS virtual key codes (ANSI layout), so the page sees the right KeyboardEvent.code.
+        codes = {
+            "a": 0,
+            "s": 1,
+            "d": 2,
+            "f": 3,
+            "h": 4,
+            "g": 5,
+            "z": 6,
+            "x": 7,
+            "c": 8,
+            "v": 9,
+            "b": 11,
+            "q": 12,
+            "w": 13,
+            "e": 14,
+            "r": 15,
+            "y": 16,
+            "t": 17,
+            "o": 31,
+            "u": 32,
+            "i": 34,
+            "p": 35,
+            "l": 37,
+            "j": 38,
+            "k": 40,
+            "n": 45,
+            "m": 46,
+            "\t": 48,
+        }
+        code = codes.get(chars.lower(), 0)
+
+        def post() -> None:
+            app = AppKit.NSApplication.sharedApplication()
+            app.activateIgnoringOtherApps_(True)
+            window = app.keyWindow() or app.mainWindow() or app.windows()[0]
+            window.makeKeyAndOrderFront_(None)
+            log.debug("menu: %s", [str(i.title()) for i in app.mainMenu().itemArray()])
+            for kind in (AppKit.NSEventTypeKeyDown, AppKit.NSEventTypeKeyUp):
+                event = AppKit.NSEvent.keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode_(  # noqa: E501
+                    kind, (0, 0), flags, 0, window.windowNumber(), None, chars, chars, False, code
+                )
+                app.postEvent_atStart_(event, False)
+
+        AppHelper.callAfter(post)
+
     def log(self, level: str, message: str) -> None:
         js_log.log(logging.getLevelNamesMapping().get(level.upper(), logging.INFO), "%s", message)
 

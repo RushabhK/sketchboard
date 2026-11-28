@@ -2,7 +2,8 @@
 
 Shortcuts are menu key equivalents. WKWebView offers every key event to the page
 first and hands unhandled ones back to the menu, so Excalidraw keeps its own
-shortcuts (Cmd+Z, Cmd+C …) and ours fire only when the page ignores them.
+shortcuts (Cmd+Z, Cmd+C …). Sketchboard shortcuts that Excalidraw would consume
+(e.g. Shift+Cmd+E) are also caught by the UI itself (frontend/src/shortcuts.ts).
 """
 
 from __future__ import annotations
@@ -68,8 +69,8 @@ MENUS: list[tuple[str, list[Item]]] = [
             ("Toggle Dark Mode", "toggle-theme", "", 0),
             ("Toggle Grid", "toggle-grid", "", 0),
             SEP,
-            ("Next Tab", "next-tab", "]", CMD | SHIFT),
-            ("Previous Tab", "prev-tab", "[", CMD | SHIFT),
+            ("Next Tab", "next-tab", "\t", CTRL),
+            ("Previous Tab", "prev-tab", "\t", CTRL | SHIFT),
             SEP,
             ("Practice Timer: 45 min", "timer-45", "", 0),
             ("Practice Timer: 60 min", "timer-60", "", 0),

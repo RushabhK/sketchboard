@@ -3,7 +3,7 @@ PY      := .venv/bin/python
 UV      := uv
 NPM     := npm --prefix frontend
 
-.PHONY: help setup dev dev-ui dev-app build run test lint typecheck check package dmg clean
+.PHONY: help setup dev dev-ui dev-app build run test lint typecheck check package icon e2e clean
 
 help:
 	@echo "make setup     install Python (uv) + frontend (npm) dependencies"
@@ -45,8 +45,8 @@ test:
 	$(PY) -m pytest -q
 
 lint:
-	$(PY) -m ruff check backend tests setup.py
-	$(PY) -m ruff format --check backend tests setup.py
+	$(PY) -m ruff check backend tests packaging
+	$(PY) -m ruff format --check backend tests packaging
 
 typecheck:
 	$(PY) -m mypy
@@ -54,10 +54,21 @@ typecheck:
 
 check: lint typecheck test
 
+# Release app + dmg. py2app runs from packaging/ (no pyproject.toml there, see setup.py).
 package: build
-	rm -rf build dist
-	$(PY) setup.py py2app
-	./scripts/make_dmg.sh
+	rm -rf build dist packaging/build packaging/dist
+	mkdir -p build/staging && cp -R frontend/dist build/staging/frontend
+	cd packaging && ../$(PY) setup.py py2app --dist-dir ../dist --bdist-base ../build/py2app >../build/py2app.log 2>&1 \
+	  || { tail -40 ../build/py2app.log; exit 1; }
+	./packaging/make_dmg.sh
+	@echo "App: dist/Sketchboard.app"
+
+icon:
+	$(PY) packaging/make_icon.py
+
+# End-to-end probes against the real app window (throwaway workspace + config).
+e2e: build
+	@for p in tests/e2e/m[0-9]*.js; do echo "== $$p"; ./scripts/e2e.sh $$p | grep -E "PROBE RESULT|ERROR"; done
 
 clean:
 	rm -rf build dist frontend/dist .mypy_cache .ruff_cache .pytest_cache

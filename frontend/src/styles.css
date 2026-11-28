@@ -765,3 +765,23 @@ code {
     visibility: hidden;
   }
 }
+
+.field.column {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px 0;
+}
+
+.field .row {
+  display: flex;
+  gap: 8px;
+}
+
+code.path {
+  display: block;
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
