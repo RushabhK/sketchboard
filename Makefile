@@ -3,7 +3,7 @@ PY      := .venv/bin/python
 UV      := uv
 NPM     := npm --prefix frontend
 
-.PHONY: help setup dev dev-ui dev-app build run test lint typecheck check package icon e2e clean
+.PHONY: help setup dev dev-ui dev-app build run test lint typecheck check package icon e2e screenshot clean
 
 help:
 	@echo "make setup     install Python (uv) + frontend (npm) dependencies"
@@ -69,6 +69,10 @@ icon:
 # End-to-end probes against the real app window (throwaway workspace + config).
 e2e: build
 	@for p in tests/e2e/m[0-9]*.js; do echo "== $$p"; ./scripts/e2e.sh $$p | grep -E "PROBE RESULT|ERROR"; done
+
+# Regenerate the README screenshot (docs/images/sketchboard.png).
+screenshot: build
+	./scripts/screenshot.sh
 
 clean:
 	rm -rf build dist frontend/dist .mypy_cache .ruff_cache .pytest_cache

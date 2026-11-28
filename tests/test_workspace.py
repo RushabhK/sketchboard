@@ -131,8 +131,8 @@ def test_operations_reject_paths_outside_workspace(manager: WorkspaceManager, ca
 
 
 def test_templates_listing(manager: WorkspaceManager) -> None:
-    manager.create_diagram("templates", "Interview")
-    assert [t["path"] for t in manager.templates()] == ["templates/Interview.excalidraw"]
+    manager.create_diagram("templates", "Service Blueprint")
+    assert [t["path"] for t in manager.templates()] == ["templates/Service Blueprint.excalidraw"]
 
 
 def test_watcher_reports_external_changes_and_ignores_own_writes(

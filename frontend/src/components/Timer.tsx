@@ -17,7 +17,7 @@ const fmt = (ms: number) => {
   return `${m}:${s.toString().padStart(2, "0")}`;
 };
 
-/** Optional interview practice countdown in the toolbar. */
+/** Optional countdown in the toolbar for timeboxing design sessions. */
 export function Timer({ endsAt, minutes, onStart, onStop, onDone }: Props) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {

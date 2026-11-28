@@ -11,7 +11,7 @@ import { TabBar } from "./components/TabBar";
 import { TemplatePicker } from "./components/TemplatePicker";
 import { Timer } from "./components/Timer";
 import { defaultLibrary, parseLibrary, serializeLibrary } from "./library";
-import { INTERVIEW_TEMPLATE_NAME, interviewTemplate } from "./templates";
+import { STARTER_TEMPLATE_NAME, greenfieldTemplate } from "./templates";
 import { ExportIcon, GearIcon, TemplateIcon } from "./components/icons";
 import { copyPng, exportDiagram, hasSelection, selectionOf, type ExportOptions } from "./exporter";
 import { insertImages } from "./images";
@@ -635,12 +635,12 @@ async function loadLibrary(): Promise<LibraryItems> {
   return (saved && parseLibrary(saved)) || defaultLibrary();
 }
 
-/** New workspaces get the interview template in templates/. */
+/** New workspaces get the Greenfield System template in templates/. */
 async function seedTemplates() {
   try {
     const existing = await api.list_templates();
-    if (!existing.some((t) => displayName(t.name) === INTERVIEW_TEMPLATE_NAME)) {
-      await api.create_diagram("templates", INTERVIEW_TEMPLATE_NAME, interviewTemplate());
+    if (!existing.some((t) => displayName(t.name) === STARTER_TEMPLATE_NAME)) {
+      await api.create_diagram("templates", STARTER_TEMPLATE_NAME, greenfieldTemplate());
     }
   } catch (err) {
     console.warn("Could not create the default template", err);

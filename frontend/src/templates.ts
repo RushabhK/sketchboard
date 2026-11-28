@@ -1,12 +1,12 @@
-// The "System Design Interview" template, generated once into the workspace's
-// templates/ folder (it is a normal .excalidraw file the user can edit or copy).
+// The "Greenfield System" template, for designing a new system from scratch. Generated
+// once into the workspace's templates/ folder (a normal .excalidraw file you can edit).
 
 import { convertToExcalidrawElements } from "@excalidraw/excalidraw";
 import { serializeScene } from "./scene";
 
 type Skeleton = Parameters<typeof convertToExcalidrawElements>[0] extends readonly (infer T)[] | null ? T : never;
 
-export const INTERVIEW_TEMPLATE_NAME = "System Design Interview";
+export const STARTER_TEMPLATE_NAME = "Greenfield System";
 
 const ZONES: { name: string; x: number; y: number; w: number; h: number; hint: string }[] = [
   { name: "1. Requirements", x: 40, y: 40, w: 560, h: 420, hint: "Functional:\n- \n- \n\nNon-functional:\n- scale / latency / availability\n- consistency\n\nOut of scope:\n- " },
@@ -17,7 +17,7 @@ const ZONES: { name: string; x: number; y: number; w: number; h: number; hint: s
   { name: "6. Deep Dives", x: 40, y: 1060, w: 1760, h: 460, hint: "Bottlenecks, caching, consistency, failure modes, scaling, monitoring, trade-offs" },
 ];
 
-export function interviewTemplate(): string {
+export function greenfieldTemplate(): string {
   const skeletons: Skeleton[] = [];
   ZONES.forEach((z, i) => {
     const hintId = `hint-${i}`;

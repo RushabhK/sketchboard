@@ -4,20 +4,20 @@ run(async () => {
   const api = pyapi();
   const { docs } = window.__sbDebug;
   await waitFor(async () => (await api.list_templates()).length === 1, 5000, "template seeded");
-  check("template seeded", (await api.list_templates())[0].name === "System Design Interview.excalidraw");
+  check("template seeded", (await api.list_templates())[0].name === "Greenfield System.excalidraw");
 
   // New from template (Shift+Cmd+N)
   byText(".tree-row", "practice").click();
   await sleep(100);
   menu("new-from-template");
-  const item = await waitFor(() => byText(".modal .list-item", "System Design Interview"), 4000, "picker");
+  const item = await waitFor(() => byText(".modal .list-item", "Greenfield System"), 4000, "picker");
   check("picker lists blank", !!byText(".modal .list-item", "Blank board"));
   item.click();
-  await waitFor(() => docs.activePath === "practice/System Design Interview.excalidraw", 5000, "created from template");
+  await waitFor(() => docs.activePath === "practice/Greenfield System.excalidraw", 5000, "created from template");
   const rename = await waitFor(() => $(".rename-input"), 3000);
-  rename.value = "Design Twitter";
+  rename.value = "Checkout Service";
   key(rename, "Enter");
-  await waitFor(() => docs.activePath === "practice/Design Twitter.excalidraw", 4000, "renamed");
+  await waitFor(() => docs.activePath === "practice/Checkout Service.excalidraw", 4000, "renamed");
   const ex = await waitFor(() => { const a = window.__sbDebug.excalidrawApi.current; return a && a.getAppState().name === docs.activePath && a; }, 6000);
   await sleep(800);
   const frames = ex.getSceneElements().filter((e) => e.type === "frame").map((e) => e.name);
