@@ -1,6 +1,6 @@
 # Sketchboard
 
-A local-first macOS whiteboard for system design diagrams. It embeds the official
+A local-first macOS whiteboard for architecture diagrams. It embeds the official
 [Excalidraw](https://github.com/excalidraw/excalidraw) editor in a native
 window. Every diagram is a plain `.excalidraw` file in a folder you choose. There's no
 cloud, no account, no telemetry, and no network access at runtime.
@@ -122,11 +122,11 @@ use **Get Info → Open with → Sketchboard → Change All**.
 - **Import:** ⌘O imports `.excalidraw` files (opened as tabs) and images (inserted into
   the canvas). You can also drag `.excalidraw` files onto the sidebar or canvas and
   images onto the canvas.
-- **System-design helpers:** a built-in library (Client, Load Balancer, API Gateway,
-  Service, Database, Cache, Queue, CDN, Object Storage, DNS, Worker), plus New from
-  Template (⇧⌘N) with a blank board or the *System Design Interview* template (framed
-  zones for Requirements, Estimations, API, Data Model, High-Level Design and Deep
-  Dives), and a 45 or 60 minute practice timer.
+- **Architecture helpers:** a built-in library of common components (Client, Load
+  Balancer, API Gateway, Service, Database, Cache, Queue, CDN, Object Storage, DNS,
+  Worker), plus New from Template (⇧⌘N) with a blank board or a sectioned design template
+  (framed zones for Requirements, Estimations, API, Data Model, High-Level Design and
+  Deep Dives), and a 45 or 60 minute countdown timer.
 - **Mac polish:** native File/Edit/View/Export/Window menus, an app icon, the
   `.excalidraw` file association, and a light theme by default (toggle in Settings, the
   View menu or Excalidraw's menu; the choice is remembered).
