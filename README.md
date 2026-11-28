@@ -108,6 +108,12 @@ names, endpoints, config keys and code snippets. Switch to Excalifont (hand-draw
 Nunito or Comic Shanns from the font picker at any time; your choice carries across tabs
 for the rest of the session. All fonts are embedded in SVG and PDF exports.
 
+**Two-sided arrows:** for request/response, replication or any two-way flow, press ⇧⌘A
+(Edit ▸ Two-Sided Arrows) to put arrowheads on both ends of the selected arrows; press it
+again to go back to one. With nothing selected, it switches whether new arrows are drawn
+two-sided, and that carries across tabs for the session. The library also has a ready-made
+**Two-way Arrow**, and Excalidraw's arrowhead picker sets each end individually.
+
 **Organizing:**
 - **Workspace folder** chosen on first launch (default `~/Sketchboard`, created with a
   few starter folders including `templates/`). Change it any time in Settings (⌘,).
@@ -126,7 +132,7 @@ for the rest of the session. All fonts are embedded in SVG and PDF exports.
 
 **Reusing work:**
 - **Component library** of labeled building blocks: Client, Load Balancer, API Gateway,
-  Service, Database, Cache, Queue, CDN, Object Storage, DNS and Worker. Add your own
+  Service, Database, Cache, Queue, CDN, Object Storage, DNS, Worker and a Two-way Arrow. Add your own
   shapes to it; your library is saved between sessions.
 - **Templates:** *New from Template* (⇧⌘N) offers a blank board, the *Greenfield
   System* template for designing a new system from scratch, and any diagram you save in `templates/`, so your team's standard layouts
@@ -170,6 +176,7 @@ flowchart LR
 | ⌃Tab / ⌃⇧Tab | Next / previous tab |
 | ⇧⌘E | Export… |
 | ⇧⌘C | Copy as PNG |
+| ⇧⌘A | Two-sided arrows (selected arrows, or the default for new ones) |
 | ⇧⌘F | Filter diagrams |
 | ⇧⌘R | Reveal in Finder |
 | ⌃⌘S | Toggle sidebar |
@@ -240,6 +247,7 @@ workspace folder.
    sidebar.
 3. **Draw.** Open **Library** (top right of the canvas) and drag components onto the
    board. Connect them with arrows (A, or 5); arrows stay attached when you move shapes.
+   Press ⇧⌘A to make an arrow two-sided.
 4. **Organize.** Create folders, and drag diagrams between them. Use the filter box (⇧⌘F)
    to find one.
 5. **Share.** Use ⇧⌘E to export, or ⇧⌘C to copy a PNG. Select part of the diagram first

@@ -59,6 +59,8 @@ MENUS: list[tuple[str, list[Item]]] = [
             ("Paste", "sel:paste:", "v", CMD),
             ("Select All", "sel:selectAll:", "a", CMD),
             SEP,
+            ("Two-Sided Arrows", "two-sided-arrows", "a", CMD | SHIFT),
+            SEP,
             ("Find Diagram…", "find", "f", CMD | SHIFT),
         ],
     ),

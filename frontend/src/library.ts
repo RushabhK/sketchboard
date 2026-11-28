@@ -66,6 +66,10 @@ const COMPONENTS: { name: string; build: () => Skeleton[] }[] = [
     build: () => [{ type: "ellipse", x: 0, y: 0, width: 130, height: 70, backgroundColor: "#f3f0ff", label: label("DNS"), ...base } as Skeleton],
   },
   { name: "Worker", build: () => stacked("Worker", "#ebfbee") },
+  {
+    name: "Two-way Arrow",
+    build: () => [{ type: "arrow", x: 0, y: 0, width: 200, height: 0, startArrowhead: "arrow", endArrowhead: "arrow", ...base } as Skeleton],
+  },
 ];
 
 function group(elements: ExcalidrawElement[]): ExcalidrawElement[] {

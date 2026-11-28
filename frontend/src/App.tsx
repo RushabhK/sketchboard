@@ -16,6 +16,7 @@ import { ExportIcon, GearIcon, TemplateIcon } from "./components/icons";
 import { copyPng, exportDiagram, hasSelection, selectionOf, type ExportOptions } from "./exporter";
 import { insertImages } from "./images";
 import { installShortcuts } from "./shortcuts";
+import { toggleTwoSidedArrows } from "./arrows";
 import { SidebarIcon } from "./components/icons";
 import { docs, useDocs } from "./docs";
 import { convertToExcalidrawElements } from "@excalidraw/excalidraw";
@@ -394,6 +395,9 @@ export default function App() {
           return applyTheme(themeRef.current === "dark" ? "light" : "dark");
         case "toggle-grid":
           if (ex) ex.updateScene({ appState: { gridModeEnabled: !ex.getAppState().gridModeEnabled } });
+          return;
+        case "two-sided-arrows":
+          if (ex && active) toast(toggleTwoSidedArrows(ex));
           return;
         case "new-from-template":
           return setTemplatePicker(true);

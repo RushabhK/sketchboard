@@ -19,6 +19,7 @@ const SHORTCUTS: Shortcut[] = [
   { key: "n", cmd: true, alt: true, action: "new-folder" },
   { key: "r", cmd: true, shift: true, action: "reveal" },
   { key: "f", cmd: true, shift: true, action: "find" },
+  { key: "a", cmd: true, shift: true, action: "two-sided-arrows" },
   { key: "s", cmd: true, ctrl: true, action: "toggle-sidebar" },
   { key: "tab", ctrl: true, action: "next-tab" },
   { key: "tab", ctrl: true, shift: true, action: "prev-tab" },

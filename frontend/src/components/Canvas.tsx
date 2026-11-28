@@ -40,9 +40,14 @@ const UI_OPTIONS: Partial<UIOptions> = {
   tools: { image: true },
 };
 
-// New text uses Cascadia Code by default. A font picked during the session carries over
-// to other tabs (the canvas remounts per tab) until the app restarts.
-let sessionFontFamily: AppState["currentItemFontFamily"] = FONT_FAMILY.Cascadia;
+// New text uses Cascadia Code by default. The font and arrowheads picked during the session
+// carry over to other tabs (the canvas remounts per tab) until the app restarts.
+type SessionStyle = Pick<AppState, "currentItemFontFamily" | "currentItemStartArrowhead" | "currentItemEndArrowhead">;
+let sessionStyle: SessionStyle = {
+  currentItemFontFamily: FONT_FAMILY.Cascadia,
+  currentItemStartArrowhead: null,
+  currentItemEndArrowhead: "arrow",
+};
 
 function CanvasImpl(props: Props) {
   const { path, theme, onThemeChange, onApi } = props;
@@ -55,7 +60,7 @@ function CanvasImpl(props: Props) {
     return {
       elements: scene?.elements ?? [],
       appState: {
-        currentItemFontFamily: sessionFontFamily,
+        ...sessionStyle,
         ...scene?.appState,
         ...(view ?? {}),
         theme: themeRef.current,
@@ -76,7 +81,11 @@ function CanvasImpl(props: Props) {
         { scrollX: appState.scrollX, scrollY: appState.scrollY, zoom: appState.zoom },
       );
       if (appState.theme !== themeRef.current) onThemeChange(appState.theme);
-      sessionFontFamily = appState.currentItemFontFamily;
+      sessionStyle = {
+        currentItemFontFamily: appState.currentItemFontFamily,
+        currentItemStartArrowhead: appState.currentItemStartArrowhead,
+        currentItemEndArrowhead: appState.currentItemEndArrowhead,
+      };
     },
     [path, onThemeChange],
   );
